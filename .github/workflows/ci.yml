@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify on Node 26 (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      # Disposable password for the ephemeral CI test database only. Compose
+      # interpolates every service at parse time, so this variable must be set
+      # even when only the test profile runs. It never touches real data.
+      POSTGRES_PASSWORD: hachisky_test_disposable
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build the test image
+        run: docker compose --profile test build test
+
+      - name: Start the disposable test database
+        run: docker compose --profile test up --detach --wait db-test
+
+      - name: Typecheck, lint, and run the full test suite
+        run: >-
+          docker compose --profile test run --rm test
+          sh -c "pnpm typecheck && pnpm lint && pnpm test"
+
+      - name: Audit dependencies for known vulnerabilities
+        # The test-net is internal (no egress), so audit runs on the default
+        # bridge network using the image already built above.
+        run: docker run --rm --network bridge hachisky-web-test:local pnpm audit
+
+      - name: Build the production image
+        run: docker compose build web
+
+      - name: Tear down test services
+        if: always()
+        # Never uses --volumes, so named volumes are never removed.
+        run: docker compose --profile test down
