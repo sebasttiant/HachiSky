@@ -22,7 +22,7 @@ prueba con Docker. No entrega pantallas de negocio ni autenticación.
 | pg | 8.23.1 |
 | sharp | 0.35.6 |
 | zod | 4.6.7 |
-| PostgreSQL | 18.6 (imagen `postgres:18.6-trixie`, fijada por digest) |
+| PostgreSQL | 18.7 (imagen `postgres:18.7-trixie`, fijada por digest) |
 
 Base del sistema operativo: Debian 13 (trixie). Solo `amd64` está validado.
 
