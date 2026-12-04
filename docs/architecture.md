@@ -17,7 +17,7 @@ Docker es el mecanismo de desarrollo, prueba y despliegue.
         ┌───────▼───────┐    ┌────────▼────────┐   ┌────────▼────────┐
         │   db          │    │   migrate        │   │   web           │
         │   PostgreSQL  │◄───┤   (one-shot,     │   │   Next.js       │
-        │   18.6        │    │   corre y sale)  │   │   (runtime)     │
+        │   18.7        │    │   corre y sale)  │   │   (runtime)     │
         │   vol: pgdata │    └─────────────────┘    │   healthcheck   │
         └───────────────┘                            │   /api/health  │
                 ▲                                     └────────┬───────┘
@@ -36,7 +36,7 @@ Servicios definidos en `apps/web/compose.yaml` (proyecto Compose `hachisky`):
 
 | Servicio | Rol | Red | Notas |
 | --- | --- | --- | --- |
-| `db` | PostgreSQL 18.6 | `app-net` | Volumen nombrado `pgdata`; sin puerto publicado |
+| `db` | PostgreSQL 18.7 | `app-net` | Volumen nombrado `pgdata`; sin puerto publicado |
 | `migrate` | Aplica migraciones una vez | `app-net` | Ejecuta `src/db/migrate.ts`, termina al finalizar |
 | `web` | Aplicación Next.js | `app-net` | Publica `127.0.0.1:${HACHISKY_WEB_PORT:-3100}:3000`; healthcheck contra `/api/health` |
 | `db-test` (perfil `test`) | PostgreSQL desechable | `test-net` (interna) | `tmpfs`, credenciales propias, sin persistencia |

@@ -203,7 +203,7 @@ Límites:
 
 Zona horaria y jornadas que cruzan medianoche; moneda y redondeo; serie histórica/nueva; autenticación, almacenamiento y política de retención. Resolver cada una antes de implementar la funcionalidad que depende de ella, no frenar el prototipo por decisiones de etapas posteriores.
 
-**Actualizado al implementar U1 y la migración de runtime**: el ORM ya no está diferido — se usa Drizzle ORM (`drizzle-orm` 0.45.4 + `drizzle-kit` 0.31.11) sobre PostgreSQL 18.6, con migraciones versionadas en `apps/web/drizzle/`. La autenticación está implementada con Better Auth 1.7.29; almacenamiento externo y política de retención siguen diferidos.
+**Actualizado al implementar U1 y la migración de runtime**: el ORM ya no está diferido — se usa Drizzle ORM (`drizzle-orm` 0.45.4 + `drizzle-kit` 0.31.11) sobre PostgreSQL 18.7, con migraciones versionadas en `apps/web/drizzle/`. La autenticación está implementada con Better Auth 1.7.29; almacenamiento externo y política de retención siguen diferidos.
 
 ## 7. Seguridad y coordinación
 
