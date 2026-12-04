@@ -248,8 +248,8 @@ describe("rejected by the decoder", () => {
 });
 
 describe("existing brand images", () => {
-  it("still decode with sharp 0.35.5", async () => {
-    assert.equal(sharp.versions.sharp, "0.35.5");
+  it("still decode with sharp 0.35.6", async () => {
+    assert.equal(sharp.versions.sharp, "0.35.6");
     for (const file of [
       "public/brand/hachisky-mark-96.png",
       "public/brand/hachisky-mark-144.png",
