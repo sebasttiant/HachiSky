@@ -1,5 +1,5 @@
 ---
-# Build-script policy for pnpm 12.18.0 `allowBuilds`, as written by
+# Build-script policy for pnpm 12.26.0 `allowBuilds`, as written by
 # `pnpm approve-builds esbuild`.
 # Only esbuild may run install scripts; every other package stays blocked
 # by default.
