@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const expectedNodeVersion = "26.13.0";
-const expectedPnpmVersion = "12.18.0";
+const expectedNodeVersion = "26.14.0";
+const expectedPnpmVersion = "12.26.0";
 
 const packageJson = JSON.parse(
   readFileSync(new URL("../../package.json", import.meta.url), "utf8"),

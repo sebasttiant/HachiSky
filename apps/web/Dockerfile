@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
-FROM node:26.13.0-trixie-slim@sha256:5adad64f9a1fca2d51972caa65983634c8a774eb300d72b20f7f2a0f60368072 AS base
+FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS base
 
 # Node 26 no longer bundles Corepack. Install the exact pnpm version declared
 # in package.json so local and container dependency resolution stay aligned.
-RUN npm install --global pnpm@12.18.0 --no-audit --no-fund
+RUN npm install --global pnpm@12.26.0 --no-audit --no-fund
 
 WORKDIR /app
 RUN chown -R node:node /app

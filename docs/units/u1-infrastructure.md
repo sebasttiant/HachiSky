@@ -10,17 +10,17 @@ prueba con Docker. No entrega pantallas de negocio ni autenticación.
 
 | Componente | Versión |
 | --- | --- |
-| Next.js | 16.4.5 |
+| Next.js | 16.5.0 |
 | React / React DOM | 19.3.1 |
 | TypeScript | 7.0.2 |
-| Node.js | 26.13.0 (imagen `node:26.13.0-trixie-slim`, fijada por digest) |
-| pnpm | 12.18.0 (instalado explícitamente; Node 26 no incluye Corepack) |
-| Biome | 2.6.6 |
-| Better Auth / CLI | 1.7.18 |
+| Node.js | 26.14.0 (imagen `node:26.14.0-trixie-slim`, fijada por digest) |
+| pnpm | 12.26.0 (instalado explícitamente; Node 26 no incluye Corepack) |
+| Biome | 2.6.10 |
+| Better Auth / CLI | 1.7.29 |
 | drizzle-orm | 0.45.4 |
 | drizzle-kit | 0.31.11 |
 | pg | 8.23.1 |
-| sharp | 0.35.5 |
+| sharp | 0.35.6 |
 | zod | 4.6.7 |
 | PostgreSQL | 18.6 (imagen `postgres:18.6-trixie`, fijada por digest) |
 
@@ -159,7 +159,7 @@ reducido de `globals.css`.
    GitHub respalda código y documentación, no la base de datos, `.env` ni
    otros archivos locales excluidos; su respaldo es una tarea separada.
 2. Registro histórico: Unidad 2 comenzó con Better Auth 1.7.6. La aplicación
-   actual usa Better Auth 1.7.18 con autenticación y permisos implementados y
+   actual usa Better Auth 1.7.29 con autenticación y permisos implementados y
    verificados; consultar la referencia técnica de `apps/web`.
 3. Unidad 3: cliente → jornada → actividades persistidas.
 4. Unidades posteriores: Informes, Facturación (cuentas de cobro), tablero.
