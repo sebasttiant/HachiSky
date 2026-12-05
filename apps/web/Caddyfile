@@ -1,0 +1,69 @@
+# Tunnel mode only (compose.tunnel.yaml). cloudflared hands every request to
+# this server over the internal `edge` network; nothing here is published on
+# the host. In the Cloudflare dashboard the public hostname's service is
+# http://caddy:8080. TLS ends at Cloudflare, so this listener is plain HTTP.
+{
+	# No admin API, no certificates, no autosaved config: the container is
+	# read-only and is restarted, not reloaded, to apply a change.
+	admin off
+	auto_https off
+	persist_config off
+
+	servers {
+		# Only private-range peers (cloudflared on the Docker network) may
+		# state the client address, and only through Cf-Connecting-Ip, which
+		# Cloudflare overwrites at its edge. Any other peer is its own
+		# client IP. {client_ip} below is the result.
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+		client_ip_headers Cf-Connecting-Ip
+	}
+}
+
+:8080 {
+	# The public host, derived from the one origin the app trusts
+	# (HACHISKY_PUBLIC_ORIGIN, required by the overlay). Anything but a
+	# plain https://<host> origin leaves it empty and every request gets 503,
+	# so a misconfiguration fails the health check instead of serving.
+	map {env.HACHISKY_PUBLIC_ORIGIN} {hachisky_public_host} {
+		~^https://([A-Za-z0-9.-]+)$ "${1}"
+		default ""
+	}
+
+	@misconfigured expression `{hachisky_public_host} == ""`
+	handle @misconfigured {
+		respond "Service misconfigured" 503
+	}
+
+	# A coarse backstop above the largest body the app accepts (a 1 MiB
+	# image plus its multipart envelope, src/reports/image-upload.ts), so the
+	# app still answers its own, friendlier 413 between the two.
+	request_body {
+		max_size 2MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-X-Powered-By
+		-Server
+		# After the upstream response, so the app cannot undo these.
+		defer
+	}
+
+	# Everything, /api/health included, goes to the app.
+	handle {
+		reverse_proxy web:3000 {
+			header_up Host {hachisky_public_host}
+			header_up X-Forwarded-Host {hachisky_public_host}
+			header_up X-Forwarded-Proto https
+			# Overwrite, never append: the app reads the leftmost entry for
+			# rate limits and audit, and does not trust a list at all.
+			header_up X-Forwarded-For {client_ip}
+			header_up -X-Real-Ip
+		}
+	}
+}

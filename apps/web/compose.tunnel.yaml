@@ -1,0 +1,125 @@
+# Tunnel mode for the VPS (production). Always applied on top of the base:
+#
+#   docker compose -p <project> --project-directory apps/web \
+#     -f apps/web/compose.yaml -f apps/web/compose.tunnel.yaml ...
+#
+# Nothing is published on the host. cloudflared dials out to Cloudflare
+# (remotely managed tunnel: the token is the only credential, no config.yml,
+# no credentials file) and hands requests to caddy on the internal `edge`
+# network; caddy is the only thing in front of web. In the Cloudflare
+# dashboard the public hostname's service is http://caddy:8080.
+#
+# Requires Compose >= 2.24.4 for `!reset`. Check the merged result with
+# scripts/assert-no-published-ports.sh before `up`.
+
+networks:
+  # cloudflared <-> caddy only. Internal: no gateway, no egress.
+  edge:
+    driver: bridge
+    internal: true
+  # cloudflared's way out to Cloudflare. Nothing else joins it.
+  tunnel-egress:
+    driver: bridge
+
+services:
+  web:
+    # Drops the base 127.0.0.1:${HACHISKY_WEB_PORT}:3000 mapping.
+    ports: !reset []
+    environment:
+      APP_ENV: ${HACHISKY_APP_ENV:-production}
+      BETTER_AUTH_URL: ${HACHISKY_PUBLIC_ORIGIN:?required}
+
+  migrate:
+    environment:
+      APP_ENV: ${HACHISKY_APP_ENV:-production}
+
+  init-admin:
+    environment:
+      APP_ENV: ${HACHISKY_APP_ENV:-production}
+      BETTER_AUTH_URL: ${HACHISKY_PUBLIC_ORIGIN:?required}
+
+  bootstrap-admin:
+    environment:
+      APP_ENV: ${HACHISKY_APP_ENV:-production}
+      BETTER_AUTH_URL: ${HACHISKY_PUBLIC_ORIGIN:?required}
+
+  caddy:
+    # caddy:2.11.9 (multi-arch index digest, verified against Docker Hub).
+    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    environment:
+      # The Caddyfile derives the public Host from it; a non-https value
+      # makes every request answer 503.
+      HACHISKY_PUBLIC_ORIGIN: ${HACHISKY_PUBLIC_ORIGIN:?required}
+    volumes:
+      # `:Z` relabels privately for SELinux hosts.
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,Z
+    # Listens on 8080 (unprivileged), so it needs no capability at all.
+    user: "65532:65532"
+    read_only: true
+    tmpfs:
+      - /data:rw,noexec,nosuid,size=16m,uid=65532,gid=65532,mode=0700
+      - /config:rw,noexec,nosuid,size=4m,uid=65532,gid=65532,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      # Through caddy to the app's own health endpoint.
+      test:
+        ["CMD", "wget", "-q", "-O", "/dev/null",
+         "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 128m
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+    networks:
+      - edge
+      - app-net
+
+  cloudflared:
+    # cloudflare/cloudflared:2026.12.0 (multi-arch index digest, verified
+    # against Docker Hub). Distroless: no shell, so every check is exec form.
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    # Metrics (and /ready) listen on the container's loopback only.
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run"]
+    environment:
+      # Read by `tunnel run`; never passed on argv. Required: rendering fails
+      # naming the variable (never a value) when it is unset or empty.
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?required}
+    user: "65532:65532"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      caddy:
+        condition: service_healthy
+    healthcheck:
+      # Exits 0 only once the tunnel holds a connection to Cloudflare.
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    mem_limit: 256m
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+    networks:
+      - edge
+      - tunnel-egress

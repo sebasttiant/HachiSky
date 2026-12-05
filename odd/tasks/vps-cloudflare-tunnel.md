@@ -10,7 +10,7 @@ Reference pattern: github.com/sebasttiant/webilasesorias (Engram 7842).
 - S5: Owner decisions: subdomain of ilasesorias.com; start with an empty database; Caddy between tunnel and app; no Cloudflare Access (HachiSky login only).
 
 ## Tasks
-- T1 (S2, S4, S5): Make the public auth origin and environment configurable for an HTTPS tunnel hostname while keeping the local default; tests through public behavior. Route: worker. Commit: pending.
+- T1 (S2, S4, S5): Make the public auth origin and environment configurable for an HTTPS tunnel hostname while keeping the local default; tests through public behavior. Route: worker. Commit: `02ccf79`; independent verification passed (S2, S4, S5).
 - T2 (S2, S3, S5): Tunnel-mode Compose: no published host ports, pinned and hardened Caddy and cloudflared on an internal network, guard that refuses any published port; tests. Route: worker. Commit: pending.
 - T3 (S1, S4, S5): VPS setup and deploy scripts plus docs: env template by key names only, mode 600 check, fast-forward pull, green-CI check, build on VPS, backup before migrations, smoke checks, image retention and rollback; empty-database first run. Route: worker. Commit: pending.
 - T4 (S1, S4): Owner runs VPS preparation, Cloudflare hostname and token, setup and deploy; agent verifies public health and visual state without reading secrets. Route: owner plus parent verification. Pending.
