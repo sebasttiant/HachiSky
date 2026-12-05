@@ -47,6 +47,12 @@ Base del sistema operativo: Debian 13 (trixie). Solo `amd64` está validado.
 - Perfil `test`: `db-test` (PostgreSQL desechable en `tmpfs`, credenciales
   propias, `cluster_name=hachisky-test`) y `test`, ambos únicamente en la red
   interna `test-net`, sin acceso a las credenciales reales.
+- Modo túnel para producción en VPS: `compose.tunnel.yaml` sobre la base
+  elimina todo puerto publicado y añade `caddy` y `cloudflared` (imágenes
+  oficiales fijadas por etiqueta y digest, endurecidas) en la red interna
+  `edge`; exige `HACHISKY_PUBLIC_ORIGIN` y `CLOUDFLARE_TUNNEL_TOKEN`.
+  `scripts/assert-no-published-ports.sh` rechaza cualquier puerto publicado.
+  Ver `apps/web/README.md`, «Tunnel mode».
 
 ### Guarda de pruebas
 
@@ -151,7 +157,8 @@ reducido de `globals.css`.
   Ninguna pantalla ni lógica de este módulo existe en U1.
 - Módulos Inicio, Clientes, Trabajo e Informes: sin implementar.
 - Respaldo y restauración de base de datos.
-- Worker de PDF, almacenamiento privado y proxy HTTPS.
+- Worker de PDF y almacenamiento privado. El proxy (Caddy tras Cloudflare
+  Tunnel) existe como overlay; faltan los scripts de despliegue.
 - Identidad visual (logo, colores, tipografía): unidad separada, no
   integrada.
 
