@@ -320,6 +320,74 @@ describe("cookies", () => {
   });
 });
 
+// Behind Cloudflare Tunnel + Caddy the app receives plain HTTP on its internal
+// address while the browser is on the https public origin. Cookies and the
+// origin check must follow the configured BETTER_AUTH_URL, not the request.
+describe("behind a TLS-terminating reverse proxy", () => {
+  const PUBLIC = "https://hachisky.example.test";
+  const INTERNAL = "http://web:3000";
+
+  function proxied(path: string, origin: string, cookie?: string, body = {}) {
+    const headers = new Headers({
+      origin,
+      "content-type": "application/json",
+      "x-forwarded-for": "203.0.113.7",
+    });
+    if (cookie) headers.set("cookie", cookie);
+    return new Request(`${INTERNAL}${path}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function signedIn() {
+    const auth = memoryAuth(
+      authEnv({ APP_ENV: "production", BETTER_AUTH_URL: PUBLIC }),
+    );
+    await auth.api.createUser({
+      body: { email: "proxy@example.test", password: PASSWORD, name: "P" },
+    });
+    const response = await auth.handler(
+      proxied("/api/auth/sign-in/email", PUBLIC, undefined, {
+        email: "proxy@example.test",
+        password: PASSWORD,
+      }),
+    );
+    const raw = response.headers
+      .getSetCookie()
+      .find((c) => c.includes("session_token"));
+    return { auth, response, raw };
+  }
+
+  it("signs in over internal http from the https origin with a Secure, __Secure- cookie", async () => {
+    const { response, raw } = await signedIn();
+    assert.equal(response.status, 200);
+    assert.ok(raw, "session cookie must be set");
+    const cookie = parseSetCookie(raw);
+    assert.equal(cookie.name, "__Secure-better-auth.session_token");
+    assert.equal(cookie.attributes.get("secure"), true);
+    assert.equal(cookie.attributes.get("httponly"), true);
+    assert.equal(cookie.attributes.has("domain"), false);
+  });
+
+  it("accepts a cookie-bearing POST only from the configured https origin", async () => {
+    for (const [origin, status] of [
+      ["http://hachisky.example.test", 403],
+      [INTERNAL, 403],
+      ["https://evil.example", 403],
+      [PUBLIC, 200],
+    ] as const) {
+      const { auth, raw } = await signedIn();
+      const cookie = (raw ?? "").split(";")[0];
+      const response = await auth.handler(
+        proxied("/api/auth/sign-out", origin, cookie),
+      );
+      assert.equal(response.status, status, origin);
+    }
+  });
+});
+
 describe("explicit session, origin and rate-limit policy", () => {
   it("keeps sessions for 7 days and renews them once a day of use", () => {
     const { session } = memoryAuth().options;

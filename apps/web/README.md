@@ -84,6 +84,30 @@ Set `HACHISKY_WEB_PORT` (in `apps/web/.env` or the shell environment) to
 change which host port on `127.0.0.1` the app is published on. Default:
 `3100`.
 
+## Public origin and app environment
+
+Two optional variables (in `apps/web/.env` or the shell environment) let
+the same stack serve an HTTPS hostname behind a reverse proxy or tunnel.
+Unset or empty, the rendered compose configuration is unchanged.
+
+| Variable | Feeds | Default |
+| --- | --- | --- |
+| `HACHISKY_PUBLIC_ORIGIN` | `BETTER_AUTH_URL` of `web`, `init-admin` and `bootstrap-admin` | `http://127.0.0.1:${HACHISKY_WEB_PORT:-3100}` |
+| `HACHISKY_APP_ENV` | `APP_ENV` of `migrate`, `web`, `init-admin` and `bootstrap-admin` | `development` |
+
+- `HACHISKY_PUBLIC_ORIGIN` must be an origin only (scheme, host and optional
+  port; no path, query or credentials). It is the single origin Better Auth
+  trusts, so the browser must open exactly that origin.
+- `HACHISKY_APP_ENV=production` requires an `https` origin. With an `http`
+  origin, or with `HACHISKY_PUBLIC_ORIGIN` unset, `init-admin` exits 1
+  (`configuration_error`) and the `web` preflight exits 1 naming
+  `BETTER_AUTH_URL`, never its value.
+- The `test` profile always keeps `APP_ENV=test` and never receives the
+  public origin.
+- Behind a TLS-terminating proxy the app still receives plain HTTP: cookies
+  (`__Secure-` prefix, `Secure`) and the origin check follow the configured
+  `https` origin, not the internal request scheme (see "Auth cookies").
+
 ## Running tests
 
 Tests run only inside the disposable `test` profile, against a disposable,
@@ -382,7 +406,8 @@ auth-aware processes (`web` and `bootstrap-admin`).
 1. Create `apps/web/.env` with `POSTGRES_PASSWORD` and `BETTER_AUTH_SECRET`
    (see "Local secret").
 2. Start the stack (see "Starting the stack"). The `web` service receives
-   `BETTER_AUTH_URL=http://127.0.0.1:${HACHISKY_WEB_PORT:-3100}`.
+   `BETTER_AUTH_URL=http://127.0.0.1:${HACHISKY_WEB_PORT:-3100}` unless
+   `HACHISKY_PUBLIC_ORIGIN` is set (see "Public origin and app environment").
 3. On a fresh installation, sign in as `admin@ilasesorias.com` with the
    password from `apps/web/secrets/initial-admin-password` (see "Default
    administrator"). Otherwise use the administrator created earlier.

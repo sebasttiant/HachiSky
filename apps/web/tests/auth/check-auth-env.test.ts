@@ -38,6 +38,50 @@ describe("auth environment preflight", () => {
     assert.match(output, /README/);
   });
 
+  it("exits 0 for production behind an https public origin", () => {
+    const { status, output } = run({
+      APP_ENV: "production",
+      BETTER_AUTH_URL: "https://hachisky.example.test",
+      BETTER_AUTH_SECRET: VALID_SECRET,
+    });
+    assert.equal(status, 0);
+    assert.equal(output, "");
+  });
+
+  it("exits 1 for production over http, naming BETTER_AUTH_URL but not its value", () => {
+    const { status, output } = run({
+      APP_ENV: "production",
+      BETTER_AUTH_URL: "http://plain-http-origin.example.test",
+      BETTER_AUTH_SECRET: VALID_SECRET,
+    });
+    assert.equal(status, 1);
+    assert.match(output, /BETTER_AUTH_URL/);
+    assert.doesNotMatch(output, /plain-http-origin/);
+    assert.doesNotMatch(output, /BETTER_AUTH_SECRET/);
+  });
+
+  it("exits 1 for production with the local default origin (public origin unset)", () => {
+    const { status, output } = run({
+      APP_ENV: "production",
+      BETTER_AUTH_URL: "http://127.0.0.1:3100",
+      BETTER_AUTH_SECRET: VALID_SECRET,
+    });
+    assert.equal(status, 1);
+    assert.match(output, /BETTER_AUTH_URL/);
+    assert.doesNotMatch(output, /127\.0\.0\.1/);
+  });
+
+  it("exits 1 naming APP_ENV when it is not a known environment", () => {
+    const { status, output } = run({
+      APP_ENV: "staging-value",
+      BETTER_AUTH_URL: "https://hachisky.example.test",
+      BETTER_AUTH_SECRET: VALID_SECRET,
+    });
+    assert.equal(status, 1);
+    assert.match(output, /APP_ENV/);
+    assert.doesNotMatch(output, /staging-value/);
+  });
+
   it("never echoes the rejected values", () => {
     const shortSecret = "short-secret-value-xyz";
     const badUrl = "http://127.0.0.1:3100/some-path-value";
