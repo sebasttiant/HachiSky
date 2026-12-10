@@ -36,6 +36,14 @@ Base del sistema operativo: Debian 13 (trixie). Solo `amd64` está validado.
 - Servicio `web`: publica `127.0.0.1:${HACHISKY_WEB_PORT:-3100}:3000`, con
   healthcheck contra `/api/health`. El puerto `3000` se evita por estar en
   uso por otro proyecto local.
+- Origen público y entorno opcionales: `HACHISKY_PUBLIC_ORIGIN` alimenta
+  `BETTER_AUTH_URL` (`web`, `init-admin`, `bootstrap-admin`; por defecto
+  `http://127.0.0.1:${HACHISKY_WEB_PORT:-3100}`) y `HACHISKY_APP_ENV`
+  alimenta `APP_ENV` (`migrate`, `web`, `init-admin`, `bootstrap-admin`; por
+  defecto `development`). Sin definir o vacías, la configuración renderizada
+  no cambia. `HACHISKY_APP_ENV=production` exige un origen `https`; si no, el
+  preflight de `web` sale con código 1 nombrando `BETTER_AUTH_URL`, nunca su
+  valor. El perfil `test` mantiene siempre `APP_ENV=test`.
 - Perfil `test`: `db-test` (PostgreSQL desechable en `tmpfs`, credenciales
   propias, `cluster_name=hachisky-test`) y `test`, ambos únicamente en la red
   interna `test-net`, sin acceso a las credenciales reales.

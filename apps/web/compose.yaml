@@ -36,7 +36,7 @@ services:
       target: runtime
     command: ["node", "src/db/migrate.ts"]
     environment:
-      APP_ENV: development
+      APP_ENV: ${HACHISKY_APP_ENV:-development}
       PGHOST: db
       PGPORT: "5432"
       PGDATABASE: hachisky
@@ -56,7 +56,10 @@ services:
       dockerfile: Dockerfile
       target: runtime
     environment:
-      APP_ENV: development
+      # Optional overrides; unset or empty keeps the local stack unchanged.
+      # HACHISKY_APP_ENV=production requires an https HACHISKY_PUBLIC_ORIGIN
+      # (the preflight below exits 1 naming BETTER_AUTH_URL otherwise).
+      APP_ENV: ${HACHISKY_APP_ENV:-development}
       PGHOST: db
       PGPORT: "5432"
       PGDATABASE: hachisky
@@ -64,7 +67,8 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       # The origin the browser uses. Better Auth trusts only this origin for
       # cookie-bearing POSTs, so open the app at 127.0.0.1, not localhost.
-      BETTER_AUTH_URL: http://127.0.0.1:${HACHISKY_WEB_PORT:-3100}
+      # Behind a tunnel, HACHISKY_PUBLIC_ORIGIN is the public https origin.
+      BETTER_AUTH_URL: ${HACHISKY_PUBLIC_ORIGIN:-http://127.0.0.1:${HACHISKY_WEB_PORT:-3100}}
       # Not `:?` — compose interpolates every service, so a required variable
       # would break the test profile and `up db`. Instead the web preflight
       # below exits 1 naming the missing key (never its value).
@@ -107,13 +111,13 @@ services:
       target: runtime
     command: ["node", "src/auth/default-admin-cli.ts"]
     environment:
-      APP_ENV: development
+      APP_ENV: ${HACHISKY_APP_ENV:-development}
       PGHOST: db
       PGPORT: "5432"
       PGDATABASE: hachisky
       PGUSER: hachisky
       PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      BETTER_AUTH_URL: http://127.0.0.1:${HACHISKY_WEB_PORT:-3100}
+      BETTER_AUTH_URL: ${HACHISKY_PUBLIC_ORIGIN:-http://127.0.0.1:${HACHISKY_WEB_PORT:-3100}}
       # Not `:?` (see bootstrap-admin). An empty value exits 1, so `web`,
       # which waits for this step, does not start.
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
@@ -142,15 +146,16 @@ services:
     entrypoint: ["node", "src/auth/bootstrap-admin-cli.ts"]
     stdin_open: true
     environment:
-      # `development` because this stack serves plain http on 127.0.0.1 (see
-      # BETTER_AUTH_URL). A production APP_ENV would require an https URL.
-      APP_ENV: development
+      # Defaults to `development` because the local stack serves plain http on
+      # 127.0.0.1 (see BETTER_AUTH_URL). A production APP_ENV requires an https
+      # HACHISKY_PUBLIC_ORIGIN.
+      APP_ENV: ${HACHISKY_APP_ENV:-development}
       PGHOST: db
       PGPORT: "5432"
       PGDATABASE: hachisky
       PGUSER: hachisky
       PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      BETTER_AUTH_URL: http://127.0.0.1:${HACHISKY_WEB_PORT:-3100}
+      BETTER_AUTH_URL: ${HACHISKY_PUBLIC_ORIGIN:-http://127.0.0.1:${HACHISKY_WEB_PORT:-3100}}
       # Not `:?` — compose validates every service, so a required variable
       # here would break `up db web` and the test profile. An empty value makes
       # the CLI exit 1 (configuration error).
