@@ -178,7 +178,7 @@ test("web validates the auth environment before starting the server", () => {
 test("init-admin is a one-shot step after migrate with a private secrets bind mount", () => {
   const init = serviceBlock("init-admin");
   assert.doesNotMatch(init, /profiles:/, "runs on every `up`, not a profile");
-  assert.match(init, /image: hachisky-web:local/);
+  assert.match(init, /image: \$\{HACHISKY_WEB_IMAGE:-hachisky-web:local\}/);
   assert.match(
     init,
     /(command|entrypoint): \["node", "src\/auth\/default-admin-cli\.ts"\]/,
