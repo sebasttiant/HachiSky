@@ -152,8 +152,8 @@ Cloudflare edge ──(outbound tunnel)── cloudflared ──edge──► ca
   A `HACHISKY_PUBLIC_ORIGIN` that is not exactly `https://<host>` makes
   caddy answer 503, so its health check fails and cloudflared never starts.
 
-Keys (in `apps/web/.env` on the VPS, mode 600; names only, never commit
-values):
+Keys (in an explicit `production.env` on the VPS, mode 600; never commit
+values or rely on an ambient `.env`):
 
 | Key | Tunnel mode |
 | --- | --- |
@@ -184,6 +184,38 @@ values. With no arguments it checks the tunnel pair next to it.
 
 The local stack (`-f compose.yaml` alone) is unchanged and still publishes
 `127.0.0.1:${HACHISKY_WEB_PORT:-3100}`.
+
+### Prepare the VPS checkout (no services started)
+
+From the repository root, create the explicit environment file. The setup
+script generates the database and auth secrets without printing them, writes
+mode `0600`, and leaves the Cloudflare and optional GitHub tokens blank:
+
+```bash
+apps/web/scripts/deploy/setup-env.sh \
+  --output apps/web/production.env \
+  --origin https://hachisky.ilasesorias.com
+```
+
+Edit only the blank token keys, then run the read-only preflight:
+
+```bash
+apps/web/scripts/deploy/preflight.sh \
+  --env-file apps/web/production.env \
+  --repo-root "$PWD"
+```
+
+Preflight requires Linux, Docker Compose 2.24.4+, at least 8 GiB free disk
+and 2 GiB RAM, a clean `main` equal to `origin/main`, an HTTPS subdomain of
+`ilasesorias.com`, and the existing Compose volume identity
+`hachisky_pgdata`. It renders the tunnel configuration, runs the zero-port
+guard, and refuses a volume used by another Compose project. It does not
+build, pull, start, migrate, or print secret values. Keep the VPS firewall
+closed except for SSH; Cloudflare Tunnel uses an outbound connection.
+
+The safe key-only example is `production.env.example`. Production changes
+continue through pull requests and required CI; do not edit the checkout
+live on the VPS.
 
 ## Running tests
 
