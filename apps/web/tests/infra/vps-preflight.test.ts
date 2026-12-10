@@ -126,7 +126,7 @@ esac
     join(bin, "jq"),
     `#!/bin/sh
 case "$*" in
-  *"BETTER_AUTH_URL == \$origin"*)
+  *"BETTER_AUTH_URL == $origin"*)
     origin=; file=; prev=
     for a in "$@"; do [ "$prev" = origin ] && origin=$a; prev=$a; file=$a; done
     grep -q "\\"BETTER_AUTH_URL\\":\\"$origin\\"" "$file" &&
@@ -292,7 +292,9 @@ test("preflight measures disk on the Docker data directory and fails without it"
   const unknown = runPreflight({ FAKE_DOCKER_INFO_FAIL: "1" });
   assert.equal(unknown.status, 1);
   assert.match(unknown.stderr, /cannot determine Docker data directory/);
-  const missing = runPreflight({ FAKE_DOCKER_ROOT: "/nonexistent/hachisky-docker" });
+  const missing = runPreflight({
+    FAKE_DOCKER_ROOT: "/nonexistent/hachisky-docker",
+  });
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /Docker data directory is unavailable/);
 });
@@ -308,7 +310,10 @@ test("preflight rejects a rendered environment that does not match the env file"
       writeFileSync(config, `${renderedConfig(web)}\n`),
     );
     assert.equal(result.status, 1, JSON.stringify(web));
-    assert.match(result.stderr, /rendered production environment is inconsistent/);
+    assert.match(
+      result.stderr,
+      /rendered production environment is inconsistent/,
+    );
   }
 });
 

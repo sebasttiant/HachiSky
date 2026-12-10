@@ -5,8 +5,8 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -60,14 +60,18 @@ function fixture(options: Options = {}) {
   mkdirSync(join(web, "scripts/deploy"), { recursive: true });
   mkdirSync(bin);
   mkdirSync(state);
-  const put = (name: string, value: string) => writeFileSync(join(state, name), value);
+  const put = (name: string, value: string) =>
+    writeFileSync(join(state, name), value);
   put("calls.log", "");
   put("sha", sha);
   put("tables", String(options.tables ?? 0));
   put("migrations", String(options.migrations ?? 0));
   put("disk-kb", String(options.diskKb ?? 16777216));
   put("previous-image", options.previousImage ?? "");
-  put("images", (options.images ?? []).map((row) => row.join(" ")).join("\n") + "\n");
+  put(
+    "images",
+    (options.images ?? []).map((row) => row.join(" ")).join("\n") + "\n",
+  );
   if (options.migrationPending) put("migration-pending", "1");
   if (options.publicFail) put("public-fail", "1");
   if (options.buildFail) put("build-fail", "1");
@@ -243,7 +247,8 @@ if (args[0] === "compose") {
 bad();
 `,
   );
-  for (const file of ["git", "curl", "df", "jq", "docker"]) chmodSync(join(bin, file), 0o755);
+  for (const file of ["git", "curl", "df", "jq", "docker"])
+    chmodSync(join(bin, file), 0o755);
 
   const envFile = join(root, "production.env");
   writeFileSync(
@@ -263,10 +268,14 @@ bad();
       const result = spawnSync(
         deploy,
         [
-          "--env-file", envFile,
-          "--repo-root", repo,
-          "--backup-dir", join(root, "backups"),
-          "--receipt-dir", join(root, "receipts"),
+          "--env-file",
+          envFile,
+          "--repo-root",
+          repo,
+          "--backup-dir",
+          join(root, "backups"),
+          "--receipt-dir",
+          join(root, "receipts"),
           ...extraArgs,
         ],
         {
@@ -305,14 +314,26 @@ function assertOrdered(calls: string, steps: string[]) {
 // The one builder this run created: created, used for the build, and removed.
 // The operator's pre-existing builder is never touched.
 function assertOwnedBuilder(f: ReturnType<typeof fixture>, calls: string) {
-  const created = [...calls.matchAll(/^docker buildx create --name (\S+) --driver docker-container$/gm)].map((m) => m[1]);
+  const created = [
+    ...calls.matchAll(
+      /^docker buildx create --name (\S+) --driver docker-container$/gm,
+    ),
+  ].map((m) => m[1]);
   assert.equal(created.length, 1, calls);
   const name = created[0] ?? "";
   assert.match(name, /^hachisky-deploy-abcdef123456-\d+-\d+-\d+$/);
-  assert.match(calls, new RegExp(`^docker buildx build --builder ${name} --load `, "m"));
-  const removed = [...calls.matchAll(/^docker buildx rm (\S+)$/gm)].map((m) => m[1]);
+  assert.match(
+    calls,
+    new RegExp(`^docker buildx build --builder ${name} --load `, "m"),
+  );
+  const removed = [...calls.matchAll(/^docker buildx rm (\S+)$/gm)].map(
+    (m) => m[1],
+  );
   assert.deepEqual(removed, [name]);
-  assert.equal(readFileSync(join(f.state, "builders"), "utf8"), `${operatorBuilder}\n`);
+  assert.equal(
+    readFileSync(join(f.state, "builders"), "utf8"),
+    `${operatorBuilder}\n`,
+  );
   return name;
 }
 
@@ -387,7 +408,10 @@ test("CI that is not green for the exact commit refuses before the checkout or D
     const f = fixture({ ci });
     const r = f.run();
     assert.equal(r.status, 1, r.output);
-    assert.match(r.stderr, /required CI "Verify on Node 26 \(Docker\)" is not successful/);
+    assert.match(
+      r.stderr,
+      /required CI "Verify on Node 26 \(Docker\)" is not successful/,
+    );
     assert.doesNotMatch(r.calls, /git merge|preflight|^docker /m);
     assert.equal(receipts(f.receiptDir).length, 0);
   }
@@ -397,7 +421,10 @@ test("unsafe disk headroom fails before any build or service change", () => {
   const f = fixture({ diskKb: 4 * 1048576 });
   const r = f.run();
   assert.equal(r.status, 1, r.output);
-  assert.match(r.stderr, /unsafe disk headroom: 4 GiB free for Docker, 8 GiB required; no image, service, volume or database was changed \(checkout is at abcdef123456\)/);
+  assert.match(
+    r.stderr,
+    /unsafe disk headroom: 4 GiB free for Docker, 8 GiB required; no image, service, volume or database was changed \(checkout is at abcdef123456\)/,
+  );
   assert.doesNotMatch(r.calls, /buildx|docker.* compose /);
   assert.equal(receipts(f.receiptDir).length, 0);
 });
@@ -406,18 +433,34 @@ test("missing Buildx fails before any builder, image or service change", () => {
   const f = fixture({ buildxMissing: true });
   const r = f.run();
   assert.equal(r.status, 1, r.output);
-  assert.match(r.stderr, /docker buildx is required; no image, service, volume or database was changed/);
+  assert.match(
+    r.stderr,
+    /docker buildx is required; no image, service, volume or database was changed/,
+  );
   assert.doesNotMatch(r.calls, /buildx (create|build|rm)|docker.* compose /);
   assert.equal(receipts(f.receiptDir).length, 0);
 });
 
 test("a migration-count change followed by a failure stops serving and forbids automatic rollback", () => {
-  const f = fixture({ tables: 2, migrations: 1, migrationPending: true, previousImage: previous, images: [[previous, "2026-12-01T00:00:00Z"]], publicFail: true });
+  const f = fixture({
+    tables: 2,
+    migrations: 1,
+    migrationPending: true,
+    previousImage: previous,
+    images: [[previous, "2026-12-01T00:00:00Z"]],
+    publicFail: true,
+  });
   const r = f.run();
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /migrations changed; serving is stopped and automatic rollback is forbidden/);
+  assert.match(
+    r.stderr,
+    /migrations changed; serving is stopped and automatic rollback is forbidden/,
+  );
   assert.doesNotMatch(r.calls, new RegExp(`\\[${previous}\\]`));
-  const composeCalls = r.calls.trim().split("\n").filter((line: string) => line.includes(" compose "));
+  const composeCalls = r.calls
+    .trim()
+    .split("\n")
+    .filter((line: string) => line.includes(" compose "));
   assert.match(composeCalls.at(-1) ?? "", /stop web caddy cloudflared/);
   const [receipt] = receipts(f.receiptDir);
   assert.equal(receipt.status, "failed");
@@ -426,21 +469,42 @@ test("a migration-count change followed by a failure stops serving and forbids a
 });
 
 test("a failure without a migration change restores the previous image", () => {
-  const f = fixture({ tables: 2, migrations: 5, previousImage: previous, images: [[previous, "2026-12-01T00:00:00Z"]], publicFail: true });
+  const f = fixture({
+    tables: 2,
+    migrations: 5,
+    previousImage: previous,
+    images: [[previous, "2026-12-01T00:00:00Z"]],
+    publicFail: true,
+  });
   const r = f.run();
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /restored previous image hachisky-web:sha-000000000001/);
-  assert.match(r.calls, new RegExp(`docker \\[${previous}\\] compose .* up -d --wait --no-deps web caddy cloudflared`));
+  assert.match(
+    r.stderr,
+    /restored previous image hachisky-web:sha-000000000001/,
+  );
+  assert.match(
+    r.calls,
+    new RegExp(
+      `docker \\[${previous}\\] compose .* up -d --wait --no-deps web caddy cloudflared`,
+    ),
+  );
   const [receipt] = receipts(f.receiptDir);
   assert.equal(receipt.rollback, "restored");
   assert.equal(receipt.previous_image, previous);
 });
 
 test("a build failure leaves the running version untouched", () => {
-  const f = fixture({ previousImage: previous, images: [[previous, "2026-12-01T00:00:00Z"]], buildFail: true });
+  const f = fixture({
+    previousImage: previous,
+    images: [[previous, "2026-12-01T00:00:00Z"]],
+    buildFail: true,
+  });
   const r = f.run();
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /failed before serving changed; the running version was left untouched/);
+  assert.match(
+    r.stderr,
+    /failed before serving changed; the running version was left untouched/,
+  );
   assert.doesNotMatch(r.calls, /compose .* (stop|up|run) /);
   assertOwnedBuilder(f, r.calls);
   const [receipt] = receipts(f.receiptDir);
@@ -449,7 +513,11 @@ test("a build failure leaves the running version untouched", () => {
 });
 
 test("an existing image for the commit is reused instead of rebuilt", () => {
-  const f = fixture({ tables: 1, migrations: 1, images: [[image, "2026-12-09T00:00:00Z"]] });
+  const f = fixture({
+    tables: 1,
+    migrations: 1,
+    images: [[image, "2026-12-09T00:00:00Z"]],
+  });
   const r = f.run();
   assert.equal(r.status, 0, r.output);
   assert.match(r.stdout, /Reusing existing image/);
@@ -473,25 +541,54 @@ test("retention keeps the newest commit images, the rollback image, and bounded 
   mkdirSync(f.backupDir, { mode: 0o700 });
   mkdirSync(f.receiptDir, { mode: 0o700 });
   for (const day of ["01", "02", "03"]) {
-    writeFileSync(join(f.backupDir, `202612${day}T000000Z-pre-111111111111.dump`), "old");
-    writeFileSync(join(f.receiptDir, `202612${day}T000000Z-111111111111-success.json`), "{}");
+    writeFileSync(
+      join(f.backupDir, `202612${day}T000000Z-pre-111111111111.dump`),
+      "old",
+    );
+    writeFileSync(
+      join(f.receiptDir, `202612${day}T000000Z-111111111111-success.json`),
+      "{}",
+    );
   }
   writeFileSync(join(f.backupDir, "unrelated.sql"), "keep");
-  const r = f.run(["--keep-images", "2", "--keep-backups", "2", "--keep-receipts", "2"]);
+  const r = f.run([
+    "--keep-images",
+    "2",
+    "--keep-backups",
+    "2",
+    "--keep-receipts",
+    "2",
+  ]);
   assert.equal(r.status, 0, r.output);
-  const removed = [...r.calls.matchAll(/^docker image rm (\S+)$/gm)].map((m) => m[1]);
+  const removed = [...r.calls.matchAll(/^docker image rm (\S+)$/gm)].map(
+    (m) => m[1],
+  );
   assert.deepEqual(removed.sort(), [old(2), old(3)]);
-  assert.match(r.stdout, /removed: hachisky-web:sha-00000000000[23] hachisky-web:sha-00000000000[23]\./);
-  const receipt = receipts(f.receiptDir).find((entry: { sha?: string }) => entry.sha === sha);
-  assert.deepEqual([...(receipt?.removed_images ?? [])].sort(), [old(2), old(3)]);
+  assert.match(
+    r.stdout,
+    /removed: hachisky-web:sha-00000000000[23] hachisky-web:sha-00000000000[23]\./,
+  );
+  const receipt = receipts(f.receiptDir).find(
+    (entry: { sha?: string }) => entry.sha === sha,
+  );
+  assert.deepEqual([...(receipt?.removed_images ?? [])].sort(), [
+    old(2),
+    old(3),
+  ]);
   const backups = readdirSync(f.backupDir).sort();
   assert.equal(backups.length, 3);
   assert.ok(backups.includes("unrelated.sql"));
   assert.ok(backups.includes("20261203T000000Z-pre-111111111111.dump"));
-  assert.ok(backups.some((name: string) => name.endsWith("-pre-abcdef123456.dump")));
-  const kept = readdirSync(f.receiptDir).filter((name: string) => name.endsWith(".json"));
+  assert.ok(
+    backups.some((name: string) => name.endsWith("-pre-abcdef123456.dump")),
+  );
+  const kept = readdirSync(f.receiptDir).filter((name: string) =>
+    name.endsWith(".json"),
+  );
   assert.equal(kept.length, 2);
-  assert.ok(kept.some((name: string) => name.endsWith("-abcdef123456-success.json")));
+  assert.ok(
+    kept.some((name: string) => name.endsWith("-abcdef123456-success.json")),
+  );
 });
 
 test("the GitHub token reaches only the GitHub API and never the public origin", () => {
@@ -499,7 +596,9 @@ test("the GitHub token reaches only the GitHub API and never the public origin",
   const r = f.run();
   assert.equal(r.status, 0, r.output);
   assert.equal(existsSync(join(f.state, "github-auth")), true);
-  for (const line of r.calls.split("\n").filter((l: string) => l.includes("ilasesorias.com"))) {
+  for (const line of r.calls
+    .split("\n")
+    .filter((l: string) => l.includes("ilasesorias.com"))) {
     assert.doesNotMatch(line, /--config/);
   }
   assert.doesNotMatch(r.calls, new RegExp(githubCanary));
@@ -510,11 +609,23 @@ test("the workflow never prunes globally, removes volumes, or forces image remov
     .split("\n")
     .filter((line: string) => !line.trimStart().startsWith("#"))
     .join("\n");
-  for (const forbidden of [/\bprune\b/, /down\s+-v/, /volume\s+rm/, /\brmi\b/, /image rm (-f|--force)/, /git (reset|clean|checkout)/, /\blogs\b/, /--keep-state/]) {
+  for (const forbidden of [
+    /\bprune\b/,
+    /down\s+-v/,
+    /volume\s+rm/,
+    /\brmi\b/,
+    /image rm (-f|--force)/,
+    /git (reset|clean|checkout)/,
+    /\blogs\b/,
+    /--keep-state/,
+  ]) {
     assert.doesNotMatch(source, forbidden);
   }
   // The only builder ever removed is the one this run created.
-  const builderRemovals = [...source.matchAll(/buildx rm (\S+)/g)].map((m) => m[1]);
+  const builderRemovals = [...source.matchAll(/buildx rm (\S+)/g)].map(
+    (m) => m[1],
+  );
   assert.ok(builderRemovals.length > 0);
-  for (const target of builderRemovals) assert.match(target ?? "", /^"?\$builder[";]?$/);
+  for (const target of builderRemovals)
+    assert.match(target ?? "", /^"?\$builder[";]?$/);
 });
