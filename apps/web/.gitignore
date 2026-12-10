@@ -7,4 +7,6 @@ next-env.d.ts
 .env.*
 !.env.example
 production.env
+backups/
+deploy-receipts/
 secrets/

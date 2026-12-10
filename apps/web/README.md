@@ -52,8 +52,9 @@ docker compose -p hachisky --project-directory apps/web -f apps/web/compose.yaml
 ```
 
 **Never run `down -v` or `docker volume rm` against this project** — that
-destroys the `pgdata` volume and all stored data. There is no backup/restore
-tooling yet (see Limitations).
+destroys the `pgdata` volume and all stored data. Locally there is no
+backup/restore tooling (see Limitations); the VPS deploy takes a verified
+backup before migrations (see "Deploy to the VPS").
 
 `scripts/verify-persistence.sh` automates a `down` + `up` cycle and asserts
 that the database identity, the `app_instance.installed_at` timestamp, and
@@ -216,6 +217,34 @@ closed except for SSH; Cloudflare Tunnel uses an outbound connection.
 The safe key-only example is `production.env.example`. Production changes
 continue through pull requests and required CI; do not edit the checkout
 live on the VPS.
+
+### Deploy to the VPS
+
+```bash
+apps/web/scripts/deploy/deploy.sh \
+  --env-file apps/web/production.env \
+  --repo-root "$PWD"
+```
+
+The deploy requires the `Verify on Node 26 (Docker)` check to be green for
+the exact `origin/main` commit before it fast-forwards the checkout, runs
+the preflight, and refuses to build with less than 8 GiB free for Docker or
+without `docker buildx`. Those refusals leave the checkout fast-forwarded
+but change no image, service, volume or database. It builds
+`hachisky-web:sha-<commit>` on the VPS in an ephemeral Buildx builder that
+it removes after the build and on every exit (or reuses an existing image
+for the commit), stops serving,
+takes and verifies a `pg_dump` backup when the database has tables (an empty
+database is a first run with nothing to back up), migrates, runs
+`init-admin`, starts the tunnel stack with `--wait` (cloudflared's
+healthcheck proves the current tunnel connection), and smoke-checks internal
+and public health, security headers and the zero-port guard. Every run past the build
+writes a receipt to `apps/web/deploy-receipts/`. On failure it restores the
+previous image only when the applied-migration count did not change;
+otherwise serving stays stopped for a manual restore. After success it keeps
+the newest 3 commit images (plus the running and rollback images), 7 backups
+and 30 receipts, and never prunes globally or removes data volumes. Details,
+rollback and restore commands: `docs/deployment/vps-cloudflare-tunnel.md`.
 
 ## Running tests
 
@@ -600,8 +629,9 @@ publicly:
 
 ## Limitations
 
-- No backup/restore tooling yet — `pgdata` is a plain Docker volume with no
-  automated snapshotting.
+- No local backup/restore tooling — `pgdata` is a plain Docker volume with
+  no automated snapshotting. The VPS deploy backs up only before migrations;
+  there is no scheduled backup or off-host copy yet.
 - The production `runtime` image keeps devDependencies and the full source
   tree instead of a slimmed, production-only install, to keep this
   infrastructure delivery simple. Revisit before a real production deploy.

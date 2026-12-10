@@ -19,15 +19,16 @@ while [ "$#" -gt 0 ]; do
 done
 [ -n "$output" ] && [ -n "$origin" ] || usage
 case "$origin" in
+  *[[:space:]]*) echo "setup-env: --origin must not contain whitespace" >&2; exit 2 ;;
   https://*.ilasesorias.com) ;;
   *) echo "setup-env: --origin must be an https subdomain of ilasesorias.com" >&2; exit 2 ;;
 esac
 host=${origin#https://}
 case "$host" in *[/:?#@]*) echo "setup-env: --origin must contain only one hostname" >&2; exit 2 ;; esac
-case "$host" in *..*|.*|*.) echo "setup-env: invalid hostname" >&2; exit 2 ;; esac
-printf '%s\n' "$host" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9.-]*[.]ilasesorias[.]com$' || {
+printf '%s\n' "$host" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?[.]ilasesorias[.]com$' || {
   echo "setup-env: invalid hostname" >&2; exit 2;
 }
+[ ! -d "$output" ] || { echo "setup-env: destination must be a file path" >&2; exit 2; }
 if [ -e "$output" ] && [ "$force" != true ]; then
   echo "setup-env: destination already exists; use --force to replace it" >&2
   exit 1

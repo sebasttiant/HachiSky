@@ -29,7 +29,7 @@ services:
       - app-net
 
   migrate:
-    image: hachisky-web:local
+    image: ${HACHISKY_WEB_IMAGE:-hachisky-web:local}
     build:
       context: .
       dockerfile: Dockerfile
@@ -50,7 +50,7 @@ services:
       - app-net
 
   web:
-    image: hachisky-web:local
+    image: ${HACHISKY_WEB_IMAGE:-hachisky-web:local}
     build:
       context: .
       dockerfile: Dockerfile
@@ -104,7 +104,7 @@ services:
   # image runs as `node` (uid 1000), so ./secrets must be writable by uid 1000.
   # See README "Default administrator".
   init-admin:
-    image: hachisky-web:local
+    image: ${HACHISKY_WEB_IMAGE:-hachisky-web:local}
     build:
       context: .
       dockerfile: Dockerfile
@@ -138,7 +138,7 @@ services:
   # password from stdin (never argv or env). See README "Admin bootstrap".
   bootstrap-admin:
     profiles: ["ops"]
-    image: hachisky-web:local
+    image: ${HACHISKY_WEB_IMAGE:-hachisky-web:local}
     build:
       context: .
       dockerfile: Dockerfile
