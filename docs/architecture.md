@@ -42,6 +42,26 @@ Servicios definidos en `apps/web/compose.yaml` (proyecto Compose `hachisky`):
 | `db-test` (perfil `test`) | PostgreSQL desechable | `test-net` (interna) | `tmpfs`, credenciales propias, sin persistencia |
 | `test` (perfil `test`) | Ejecuta typecheck/lint/test/build | `test-net` (interna) | Sin acceso a la base real ni a sus credenciales |
 
+## Modo túnel (producción en VPS)
+
+`apps/web/compose.tunnel.yaml` se aplica sobre la base
+(`-f compose.yaml -f compose.tunnel.yaml`) y no publica ningún puerto en el
+host:
+
+```text
+Cloudflare ──(túnel saliente)── cloudflared ──edge──► caddy:8080 ──app-net──► web:3000 ──► db
+```
+
+| Servicio | Red | Notas |
+| --- | --- | --- |
+| `cloudflared` | `edge` (interna) + `tunnel-egress` | Túnel gestionado remotamente solo con token; solo lectura, sin capacidades, `no-new-privileges`, uid 65532; no alcanza `web` ni `db` |
+| `caddy` | `edge` + `app-net` | HTTP plano en `:8080`; reescribe `Host`, `X-Forwarded-Proto` y `X-Forwarded-For` (una sola IP, `Cf-Connecting-Ip` solo desde proxies privados); cabeceras de seguridad; límite de cuerpo de 2 MB |
+| `web` | `app-net` | Pierde el puerto `127.0.0.1:3100` (`ports: !reset []`) |
+
+`apps/web/scripts/assert-no-published-ports.sh` renderiza la configuración
+combinada en JSON y falla nombrando el servicio que publique puertos o use la
+red del host. Detalle operativo en `apps/web/README.md`, «Tunnel mode».
+
 ## Aislamiento de redes
 
 - `app-net`: red de la aplicación real (`db`, `migrate`, `web`).
@@ -97,7 +117,8 @@ no garantiza que **todas** las migraciones esperadas estén aplicadas.
 
 - Worker separado para generación de PDF (Chromium), aislado del proceso web.
 - Almacenamiento privado para documentos e informes emitidos.
-- Proxy HTTPS delante de la aplicación para despliegue.
+- Scripts de preparación y despliegue en el VPS (el proxy y el túnel ya
+  existen como overlay de Compose, ver «Modo túnel»).
 - Autenticación y autorización (Unidad 2).
 
 ## Limitaciones de producción
@@ -120,5 +141,6 @@ no garantiza que **todas** las migraciones esperadas estén aplicadas.
   de `promise` solo existen en `nursery` y están inactivas.
 - La generación de PDF con Chromium no forma parte de la aplicación todavía;
   el aislamiento (sandbox) no está validado en este contexto.
-- Sin HTTPS, sin proxy, sin despliegue. La base de datos no está expuesta
+- El modo túnel (Caddy detrás de Cloudflare Tunnel) existe como overlay;
+  los scripts de despliegue todavía no. La base de datos no está expuesta
   fuera de `app-net`.

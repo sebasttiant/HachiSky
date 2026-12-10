@@ -108,6 +108,83 @@ Unset or empty, the rendered compose configuration is unchanged.
   (`__Secure-` prefix, `Secure`) and the origin check follow the configured
   `https` origin, not the internal request scheme (see "Auth cookies").
 
+## Tunnel mode (VPS production)
+
+On the VPS the stack runs behind a remotely managed Cloudflare Tunnel with
+**no published host port**. Apply the overlay on top of the base file:
+
+```bash
+docker compose -p hachisky --project-directory apps/web \
+  -f apps/web/compose.yaml -f apps/web/compose.tunnel.yaml up -d --wait
+```
+
+Requires Compose >= 2.24.4 (`ports: !reset []`).
+
+```text
+Cloudflare edge ──(outbound tunnel)── cloudflared ──edge──► caddy:8080 ──app-net──► web:3000 ──► db
+```
+
+- `web` loses its `127.0.0.1:${HACHISKY_WEB_PORT}:3000` mapping; `db`
+  never had one. Nothing listens on the host.
+- `cloudflared` (`cloudflare/cloudflared`, pinned by tag and digest) runs
+  `tunnel --no-autoupdate run` from a token only: no `config.yml`, no
+  credentials file. Read-only root filesystem, all capabilities dropped,
+  `no-new-privileges`, uid 65532, `restart: unless-stopped`. It is on the
+  internal `edge` network (shared with caddy only) and on `tunnel-egress`
+  (its only way out); it cannot resolve or reach `web` or `db`. Its health
+  check is `cloudflared tunnel ready` against metrics bound to the
+  container's loopback.
+- `caddy` (official image, pinned by tag and digest; `Caddyfile` mounted
+  read-only) serves plain HTTP on `:8080`, with the same hardening (uid
+  65532, read-only, no capabilities). It forwards everything, including
+  `/api/health`, to `web:3000` with:
+  - `Host` and `X-Forwarded-Host` set to the host of
+    `HACHISKY_PUBLIC_ORIGIN`, and `X-Forwarded-Proto: https`;
+  - `X-Forwarded-For` **overwritten** with one address: `Cf-Connecting-Ip`
+    when the peer is a private-range proxy (cloudflared), otherwise the
+    peer address. Client-supplied values are never appended;
+  - `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`,
+    `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors
+    'none'`, `Referrer-Policy: strict-origin-when-cross-origin`; `Server`
+    and `X-Powered-By` removed;
+  - a 2 MB request body limit (413 above it), above the app's largest
+    upload (1 MiB image plus envelope), which keeps its own 413.
+  A `HACHISKY_PUBLIC_ORIGIN` that is not exactly `https://<host>` makes
+  caddy answer 503, so its health check fails and cloudflared never starts.
+
+Keys (in `apps/web/.env` on the VPS, mode 600; names only, never commit
+values):
+
+| Key | Tunnel mode |
+| --- | --- |
+| `POSTGRES_PASSWORD` | Required (as in the base stack). |
+| `BETTER_AUTH_SECRET` | Required by `web` and `init-admin` preflights. |
+| `HACHISKY_PUBLIC_ORIGIN` | Required: `https://<subdomain>.ilasesorias.com`. Rendering fails naming it when unset. |
+| `CLOUDFLARE_TUNNEL_TOKEN` | Required: the tunnel's connector token. Rendering fails naming it when unset. |
+| `HACHISKY_APP_ENV` | Optional; defaults to `production` in tunnel mode. |
+
+Cloudflare dashboard (Zero Trust → Networks → Tunnels → the tunnel →
+Public hostnames): add the public hostname (the host of
+`HACHISKY_PUBLIC_ORIGIN`) with service type `HTTP` and URL `caddy:8080`.
+No other hostname or service is needed; there is no Cloudflare Access
+policy, HachiSky's own login is the only gate.
+
+Before `up`, refuse any published port:
+
+```bash
+apps/web/scripts/assert-no-published-ports.sh -p hachisky --project-directory apps/web \
+  -f apps/web/compose.yaml -f apps/web/compose.tunnel.yaml
+```
+
+It renders the merged configuration of every profile as JSON and exits `0`
+when nothing publishes a port, `1` naming each service that publishes ports
+or uses the host network, `2` when rendering fails (Compose names the
+missing variable). It prints service names only, never configuration
+values. With no arguments it checks the tunnel pair next to it.
+
+The local stack (`-f compose.yaml` alone) is unchanged and still publishes
+`127.0.0.1:${HACHISKY_WEB_PORT:-3100}`.
+
 ## Running tests
 
 Tests run only inside the disposable `test` profile, against a disposable,
@@ -482,7 +559,9 @@ publicly:
 1. **Trusted proxy boundary.** The sign-in rate limit keys on
    `X-Forwarded-For` (see "Rate limiting"), which a client can set itself.
    A reverse proxy that overwrites that header must sit in front of the app
-   before it is reachable from the internet.
+   before it is reachable from the internet. Tunnel mode (see "Tunnel
+   mode") provides it: caddy overwrites the header with one address, and
+   `web` publishes no port that could bypass caddy.
 2. **Health check scope.** `GET /api/health` answers `200` for any positive
    migration count (see "Health check"). It does not certify that the schema
    is up to date; a deploy must check the migrator's own result.
