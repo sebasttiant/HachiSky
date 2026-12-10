@@ -4,5 +4,6 @@ out
 .git
 .env
 .env.*
+production.env
 *.log
 secrets
